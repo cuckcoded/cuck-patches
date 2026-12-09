@@ -16,15 +16,15 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 
-private const val EXTENSION_CLASS = "$EXTENSION_PACKAGE/HideNsfwPatch;"
+private const val EXTENSION_CLASS = "$EXTENSION_PACKAGE/BlurNsfwPatch;"
 
-private const val FEED_ELEMENT_INTERFACE = $$"$$EXTENSION_PACKAGE/HideNsfwPatch$FeedElement;"
+private const val FEED_ELEMENT_INTERFACE = $$"$$EXTENSION_PACKAGE/BlurNsfwPatch$FeedElement;"
 
 @Suppress("unused")
-val hideNsfwPostsPatch = patch(
-    name = "Hide NSFW posts outside NSFW communities",
-    description = "Hides NSFW posts in the feeds, except in NSFW communities and the NSFW feed. " +
-            "Adds an \"NSFW filter\" row to the top of the left sidebar to turn the filter on or off.",
+val blurNsfwPostsPatch = patch(
+    name = "Blur NSFW posts outside NSFW communities",
+    description = "Blurs the media of NSFW posts everywhere except on the pages of NSFW communities. " +
+            "Adds an \"NSFW filter\" row to the top of the left sidebar to turn the blur on or off.",
 ) {
     compatibleWith(COMPATIBILITY_REDDIT)
 
@@ -40,7 +40,7 @@ val hideNsfwPostsPatch = patch(
         // that a post holds without knowing their obfuscated classes.
         mutableClassDefBy(feedElementType).interfaces.add(FEED_ELEMENT_INTERFACE)
 
-        // Filter each page of the modern feeds. p1 is the feed type and p2 the feed elements.
+        // Blur the NSFW posts of each page of the modern feeds. p1 is the feed type and p2 the feed elements.
         processorMethod.addInstructions(
             0,
             """

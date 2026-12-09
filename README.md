@@ -28,22 +28,33 @@ the device (including anonymous browsing):
 - the recently visited communities shown in the sidebar,
 - the posts in **History > Recent** (marked as not seen again, as Reddit's own "Clear history" does).
 
-It clears what the app stores on the device; it does not send anything to Reddit.
+Reddit then restarts, because it keeps what it read in memory and would show it again until then.
 
-### Hide NSFW posts outside NSFW communities
+Since 2026 Reddit also keeps the recent searches of a logged-in account on its servers. For those,
+the patch does what Reddit's own **Clear all** of the search screen does: it hides the earlier
+searches right away, and Reddit deletes them on its servers the next time it syncs the search
+history.
 
-Hides NSFW posts from the feeds (Home, Popular, search, other communities and so on), but keeps
-them when you visit an NSFW community, and in Reddit's own NSFW feed.
+### Blur NSFW posts outside NSFW communities
 
-Adds an **NSFW filter** row to turn the filter on or off. It is on by default. Refresh the feed
+Blurs the images, galleries and videos of NSFW posts everywhere (Home, Popular, search, other
+communities, Reddit's NSFW feed and so on) except on the page of an NSFW community, where NSFW
+posts are shown unblurred, even with Reddit's own **Blur mature content** setting on. A post opened
+from the page of an NSFW community is shown unblurred too. Tap a blurred image to see it, as with
+Reddit's own blur. Spoilers stay blurred.
+
+The blur is Reddit's own: Reddit sends a blurred copy of NSFW media with each post, and the patch
+tells the app to show it. A post whose media comes without a blurred copy is hidden instead.
+
+Adds an **NSFW filter** row to turn the blur on or off. It is on by default. Refresh the feed
 after changing it.
 
 How a community is told apart: Reddit marks every post of an NSFW community as NSFW. A community
 counts as SFW once one of its posts without the NSFW mark is seen; until then, its NSFW posts are
-shown. So in an SFW community whose first posts are all marked NSFW, those posts can show until an
-SFW post of that community loads.
+shown unblurred. So in an SFW community whose first posts are all marked NSFW, those posts can show
+unblurred until an SFW post of that community loads.
 
-The filter works on the modern feeds, which the supported versions use.
+The blur works on the modern feeds, which the supported versions use.
 
 ### Supported versions
 
