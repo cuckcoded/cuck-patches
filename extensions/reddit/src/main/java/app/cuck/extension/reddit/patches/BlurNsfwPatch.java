@@ -8,6 +8,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,9 +20,10 @@ import app.cuck.extension.reddit.utils.Utils;
 /**
  * Blurs the media of NSFW posts in the feeds, except in NSFW communities.
  * <p>
- * Reddit marks every post of an NSFW community as NSFW, and shows the mark with an
- * {@code IndicatorType.NSFW} in the feed elements of the post. A community counts as SFW once one of its
- * posts without the mark is seen, and until then as NSFW.
+ * Reddit marks the NSFW posts with an {@code IndicatorType.NSFW} in their feed elements. In an NSFW
+ * community nearly every post has the mark, but not all: a pinned post of the moderators often has none.
+ * So a community counts as NSFW when at least two thirds of its posts seen on its own page have the mark.
+ * On the page of an NSFW community every post is shown unblurred, with or without the mark.
  * <p>
  * The blur is Reddit's own: the media of a post holds the address of a blurred copy, and a flag that
  * {@code toString()} calls {@code shouldObfuscate}, which Reddit sets from its "Blur mature content"
@@ -42,7 +44,9 @@ public final class BlurNsfwPatch {
     private static final String INDICATOR_TYPE_CLASS = "com.reddit.feeds.model.IndicatorType";
     private static final String NSFW_INDICATOR = "NSFW";
     private static final String SPOILER_INDICATOR = "SPOILER";
+    private static final String QUARANTINED_INDICATOR = "QUARANTINED";
     private static final String SUBREDDIT_ID_PREFIX = "t5_";
+    private static final String POST_ID_PREFIX = "t3_";
 
     private static final String SUBREDDIT_FEED = "SUBREDDIT";
     /**
@@ -76,14 +80,15 @@ public final class BlurNsfwPatch {
     private static final int MAX_MEDIA_DEPTH = 2;
 
     /**
-     * Communities with a post seen without the NSFW mark.
+     * The ids of the posts seen on the page of each community, with and without the NSFW mark.
      */
-    private static final Set<String> SFW_SUBREDDITS = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private static final Map<String, Set<String>> COMMUNITY_NSFW_POSTS = new ConcurrentHashMap<>();
+    private static final Map<String, Set<String>> COMMUNITY_SFW_POSTS = new ConcurrentHashMap<>();
 
     /**
-     * Communities whose own page showed NSFW posts only.
+     * How many posts of each community are counted, to bound the memory used.
      */
-    private static final Set<String> NSFW_SUBREDDITS = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private static final int MAX_COUNTED_POSTS = 500;
 
     /**
      * The instance fields of each class, with each class only the fields it declares, primitive or not.
@@ -160,7 +165,9 @@ public final class BlurNsfwPatch {
     private static final class PostInfo {
         boolean nsfw;
         boolean spoiler;
+        boolean quarantined;
         String subredditId;
+        String postId;
     }
 
     /**
@@ -227,7 +234,9 @@ public final class BlurNsfwPatch {
             final int size = elements.size();
             PostInfo[] infos = new PostInfo[size];
             boolean pageHasNsfw = false;
-            boolean pageHasSfwPost = false;
+            int pageNsfwPosts = 0;
+            int pageSfwPosts = 0;
+            Map<String, Integer> pageCommunities = new HashMap<>();
 
             for (int i = 0; i < size; i++) {
                 Object element = elements.get(i);
@@ -238,17 +247,46 @@ public final class BlurNsfwPatch {
 
                     if (info.nsfw) {
                         pageHasNsfw = true;
-                    } else if (info.subredditId != null) {
+                    }
+                    if (info.subredditId != null) {
                         // A post of a community, and not an ad or another shelf.
-                        pageHasSfwPost = true;
-                        if (isSubredditFeed) {
-                            SFW_SUBREDDITS.add(info.subredditId);
+                        if (info.nsfw) {
+                            pageNsfwPosts++;
+                        } else {
+                            pageSfwPosts++;
                         }
+                        Integer count = pageCommunities.get(info.subredditId);
+                        pageCommunities.put(info.subredditId, count == null ? 1 : count + 1);
                     }
                 }
             }
 
-            if (!pageHasNsfw) {
+            // On the page of a community, most posts are of that community.
+            boolean isNsfwCommunityPage = false;
+            if (isSubredditFeed) {
+                String pageCommunity = null;
+                int pageCommunityPosts = 0;
+                for (Map.Entry<String, Integer> entry : pageCommunities.entrySet()) {
+                    if (entry.getValue() > pageCommunityPosts) {
+                        pageCommunity = entry.getKey();
+                        pageCommunityPosts = entry.getValue();
+                    }
+                }
+
+                if (pageCommunity != null) {
+                    for (PostInfo info : infos) {
+                        if (info != null && pageCommunity.equals(info.subredditId) && info.postId != null) {
+                            countPost(info.nsfw ? COMMUNITY_NSFW_POSTS : COMMUNITY_SFW_POSTS,
+                                    pageCommunity, info.postId);
+                        }
+                    }
+                    isNsfwCommunityPage = isNsfwCommunity(pageCommunity);
+                } else {
+                    isNsfwCommunityPage = isMostlyNsfw(pageNsfwPosts, pageSfwPosts);
+                }
+            }
+
+            if (!pageHasNsfw && !isNsfwCommunityPage) {
                 return elements;
             }
 
@@ -261,9 +299,20 @@ public final class BlurNsfwPatch {
                 Object element = elements.get(i);
                 boolean hide = false;
 
-                if (info != null && info.nsfw) {
+                if (info != null && (info.nsfw || info.subredditId != null)) {
                     BlurResult result = new BlurResult();
-                    if (!isInNsfwCommunity(isSubredditFeed, isPostFeed, info, pageHasSfwPost)) {
+                    final boolean inNsfwCommunity = isNsfwCommunityPage
+                            || (isPostFeed && info.subredditId != null && isNsfwCommunity(info.subredditId));
+
+                    if (inNsfwCommunity) {
+                        // Every post of an NSFW community, with or without the NSFW mark.
+                        if (!info.spoiler && !info.quarantined) {
+                            setBlur(element, false, result, 0, 0, newIdentitySet());
+                            if (result.changed > 0) {
+                                unblurred++;
+                            }
+                        }
+                    } else if (info.nsfw) {
                         setBlur(element, true, result, 0, 0, newIdentitySet());
                         if (result.unblurrable > 0 && result.blurred == 0) {
                             // No blurred copy to show.
@@ -271,11 +320,6 @@ public final class BlurNsfwPatch {
                             hidden++;
                         } else if (result.changed > 0) {
                             blurred++;
-                        }
-                    } else if (!info.spoiler) {
-                        setBlur(element, false, result, 0, 0, newIdentitySet());
-                        if (result.changed > 0) {
-                            unblurred++;
                         }
                     }
                 }
@@ -292,7 +336,7 @@ public final class BlurNsfwPatch {
 
             if (blurred > 0 || unblurred > 0 || hidden > 0) {
                 Utils.logDebug("Feed " + feedName + ": blurred " + blurred + ", unblurred " + unblurred
-                        + " and hid " + hidden + " NSFW posts");
+                        + " and hid " + hidden + " posts");
             }
             return filtered != null ? filtered : elements;
         } catch (Exception ex) {
@@ -301,38 +345,33 @@ public final class BlurNsfwPatch {
         }
     }
 
-    /**
-     * @return If an NSFW post is shown as part of an NSFW community, and so is not blurred.
-     */
-    private static boolean isInNsfwCommunity(boolean isSubredditFeed, boolean isPostFeed,
-                                             PostInfo info, boolean pageHasSfwPost) {
-        final String subredditId = info.subredditId;
-
-        if (isSubredditFeed) {
-            if (subredditId == null) {
-                return !pageHasSfwPost;
-            }
-            // An NSFW community has only NSFW posts.
-            if (SFW_SUBREDDITS.contains(subredditId)) {
-                return false;
-            }
-            NSFW_SUBREDDITS.add(subredditId);
-            return true;
+    private static void countPost(Map<String, Set<String>> posts, String subredditId, String postId) {
+        Set<String> ids = posts.computeIfAbsent(subredditId,
+                key -> Collections.newSetFromMap(new ConcurrentHashMap<>()));
+        if (ids.size() < MAX_COUNTED_POSTS) {
+            ids.add(postId);
         }
-
-        if (isPostFeed) {
-            // A post opened from the page of its NSFW community.
-            return subredditId != null
-                    && NSFW_SUBREDDITS.contains(subredditId)
-                    && !SFW_SUBREDDITS.contains(subredditId);
-        }
-
-        return false;
     }
 
     /**
-     * Finds the NSFW mark, the spoiler mark and the community id in a feed element and the feed
-     * elements it holds.
+     * @return If a community is NSFW, from the posts seen on its own page.
+     */
+    private static boolean isNsfwCommunity(String subredditId) {
+        Set<String> nsfw = COMMUNITY_NSFW_POSTS.get(subredditId);
+        Set<String> sfw = COMMUNITY_SFW_POSTS.get(subredditId);
+        return isMostlyNsfw(nsfw == null ? 0 : nsfw.size(), sfw == null ? 0 : sfw.size());
+    }
+
+    /**
+     * @return If at least two thirds of the posts have the NSFW mark.
+     */
+    private static boolean isMostlyNsfw(int nsfwPosts, int sfwPosts) {
+        return nsfwPosts > 0 && nsfwPosts >= 2 * sfwPosts;
+    }
+
+    /**
+     * Finds the NSFW, spoiler and quarantine marks, the community id and the post id in a feed
+     * element and the feed elements it holds.
      */
     private static void scan(Object value, PostInfo info, int depth, Set<Object> visited) {
         if (value == null || depth > MAX_DEPTH) return;
@@ -344,6 +383,8 @@ public final class BlurNsfwPatch {
                     info.nsfw = true;
                 } else if (SPOILER_INDICATOR.equals(name)) {
                     info.spoiler = true;
+                } else if (QUARANTINED_INDICATOR.equals(name)) {
+                    info.quarantined = true;
                 }
             }
             return;
@@ -352,6 +393,8 @@ public final class BlurNsfwPatch {
         if (value instanceof String string) {
             if (info.subredditId == null && string.startsWith(SUBREDDIT_ID_PREFIX)) {
                 info.subredditId = string;
+            } else if (info.postId == null && string.startsWith(POST_ID_PREFIX)) {
+                info.postId = string;
             }
             return;
         }

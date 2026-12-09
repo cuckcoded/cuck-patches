@@ -41,7 +41,7 @@ Blurs the images, galleries and videos of NSFW posts everywhere (Home, Popular, 
 communities, Reddit's NSFW feed and so on) except on the page of an NSFW community, where NSFW
 posts are shown unblurred, even with Reddit's own **Blur mature content** setting on. A post opened
 from the page of an NSFW community is shown unblurred too. Tap a blurred image to see it, as with
-Reddit's own blur. Spoilers stay blurred.
+Reddit's own blur. Spoilers and quarantined posts stay blurred.
 
 The blur is Reddit's own: Reddit sends a blurred copy of NSFW media with each post, and the patch
 tells the app to show it. A post whose media comes without a blurred copy is hidden instead.
@@ -49,10 +49,11 @@ tells the app to show it. A post whose media comes without a blurred copy is hid
 Adds an **NSFW filter** row to turn the blur on or off. It is on by default. Refresh the feed
 after changing it.
 
-How a community is told apart: Reddit marks every post of an NSFW community as NSFW. A community
-counts as SFW once one of its posts without the NSFW mark is seen; until then, its NSFW posts are
-shown unblurred. So in an SFW community whose first posts are all marked NSFW, those posts can show
-unblurred until an SFW post of that community loads.
+How a community is told apart: Reddit marks NSFW posts as NSFW. In an NSFW community nearly every
+post has the mark, though a pinned post of the moderators often has none. So a community counts as
+NSFW once at least two thirds of its posts seen on its own page have the mark, and then every post
+on its page is unblurred, with or without the mark. Until enough posts of a community have loaded,
+for example when its first page starts with several pinned posts, its NSFW posts can stay blurred.
 
 The blur works on the modern feeds, which the supported versions use.
 
