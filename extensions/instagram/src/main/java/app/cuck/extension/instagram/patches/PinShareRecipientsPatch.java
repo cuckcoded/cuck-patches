@@ -1,7 +1,9 @@
 package app.cuck.extension.instagram.patches;
 
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -81,6 +83,10 @@ public final class PinShareRecipientsPatch {
     /** For each adapter class, the field holding the share sheet, or null if it has none. */
     private static final Map<Class<?>, Field> shareSheetFields = new HashMap<>();
 
+    /** The adapter and the person of the cell being bound. Cells are bound on the main thread. */
+    private static Object bindingAdapter;
+    private static Object bindingTarget;
+
     private PinShareRecipientsPatch() {
     }
 
@@ -126,13 +132,71 @@ public final class PinShareRecipientsPatch {
     }
 
     /**
-     * Injection point: a person in the grid of the share sheet was long-pressed.
+     * Injection point: the share sheet's adapter starts binding the cell of a person or chat.
      *
-     * @param callback The grid's listener of the person's cell, which keeps the adapter.
-     * @param cell     The cell of the person.
-     * @param target   The person or chat.
+     * @param adapter The adapter of the grid.
+     * @param holder  The view holder of the cell.
+     * @param target  The person or chat.
      */
-    public static void onRecipientLongPressed(Object callback, View cell, Object target) {
+    public static void onBindRecipient(Object adapter, Object holder, Object target) {
+        bindingAdapter = adapter;
+        bindingTarget = target;
+    }
+
+    /**
+     * Injection point: takes the place of the call that sets what a long press on the cell being
+     * bound does. Instagram sets no listener on the cells of the grid, or one that does nothing.
+     *
+     * @param cell     The cell, or the part of it that takes the touches.
+     * @param original The listener Instagram sets, or null.
+     */
+    public static void setRecipientLongClickListener(View cell, View.OnLongClickListener original) {
+        View.OnLongClickListener listener = original;
+        try {
+            final Object adapter = bindingAdapter;
+            Object target = targetOf(original);
+            if (target == null) target = bindingTarget;
+
+            if (adapter != null && keyOf(target) != null) {
+                final Object pressed = target;
+                listener = view -> {
+                    onRecipientLongPressed(adapter, view, pressed);
+                    return true;
+                };
+            }
+        } catch (Throwable ex) {
+            Utils.logError("Could not set the long press of a person", ex);
+        }
+        cell.setOnLongClickListener(listener);
+    }
+
+    /**
+     * @return The person or chat a listener of Instagram keeps, or null.
+     */
+    private static Object targetOf(Object listener) {
+        if (listener == null) return null;
+        for (Class<?> type = listener.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
+                try {
+                    field.setAccessible(true);
+                    Object value = field.get(listener);
+                    if (value != null && isInstanceOf(value, SHARE_TARGET_CLASS)) return value;
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A person in the grid of the share sheet was long-pressed: asks whether to pin or unpin them.
+     *
+     * @param adapter The adapter of the grid.
+     * @param cell    The cell of the person.
+     * @param target  The person or chat.
+     */
+    static void onRecipientLongPressed(Object adapter, View cell, Object target) {
         try {
             Context context = cell.getContext();
             Utils.setContext(context);
@@ -159,27 +223,54 @@ public final class PinShareRecipientsPatch {
                 choices.add("Unpin everyone (" + pinCount + ")");
             }
 
-            new AlertDialog.Builder(context)
-                    .setTitle(name)
-                    .setItems(choices.toArray(new String[0]), (dialog, which) -> {
-                        if (which == 0) {
-                            if (pinned) {
-                                unpin(key);
-                                Utils.showToast("Unpinned " + name);
-                            } else if (pin(key, name, target)) {
-                                Utils.showToast("Pinned " + name + " to the top");
-                                resortGrid(callback, target);
+            Activity activity = activityOf(context);
+            if (activity == null || activity.isFinishing()) {
+                // No window to show a dialog over: pin or unpin right away.
+                togglePin(adapter, key, name, target, pinned);
+                return;
+            }
+
+            try {
+                new AlertDialog.Builder(activity)
+                        .setTitle(name)
+                        .setItems(choices.toArray(new String[0]), (dialog, which) -> {
+                            if (which == 0) {
+                                togglePin(adapter, key, name, target, pinned);
+                            } else if (canUnpinAll) {
+                                unpinAll();
+                                Utils.showToast("Unpinned everyone");
                             }
-                        } else if (canUnpinAll) {
-                            unpinAll();
-                            Utils.showToast("Unpinned everyone");
-                        }
-                    })
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .show();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+            } catch (Throwable ex) {
+                Utils.logError("Could not show the pin dialog", ex);
+                togglePin(adapter, key, name, target, pinned);
+            }
         } catch (Throwable ex) {
-            Utils.logError("Could not show the pin dialog", ex);
+            Utils.logError("Could not pin a person", ex);
         }
+    }
+
+    private static void togglePin(Object adapter, String key, String name, Object target, boolean pinned) {
+        if (pinned) {
+            unpin(key);
+            Utils.showToast("Unpinned " + name);
+        } else if (pin(key, name, target)) {
+            Utils.showToast("Pinned " + name + " to the top");
+            resortGrid(adapter, target);
+        }
+    }
+
+    private static Activity activityOf(Context context) {
+        while (context != null) {
+            if (context instanceof Activity activity) return activity;
+            if (!(context instanceof ContextWrapper wrapper)) return null;
+            Context base = wrapper.getBaseContext();
+            if (base == context) return null;
+            context = base;
+        }
+        return null;
     }
 
     // ----------------------------------------------------------------------------- ordering
@@ -227,11 +318,8 @@ public final class PinShareRecipientsPatch {
      * Moves a person who was just pinned to the front of the grid that shows them, without waiting
      * for the share sheet to open again.
      */
-    private static void resortGrid(Object callback, Object target) {
+    private static void resortGrid(Object adapter, Object target) {
         try {
-            Object adapter = findAdapter(callback);
-            if (adapter == null) return;
-
             List<String> pinnedKeys;
             synchronized (PinShareRecipientsPatch.class) {
                 pinnedKeys = new ArrayList<>(pins.keySet());
@@ -249,11 +337,16 @@ public final class PinShareRecipientsPatch {
                     List<String> keys = new ArrayList<>(list.size());
                     for (Object item : list) keys.add(keyOf(item));
                     List<Object> sorted = orderPinnedFirst(list, keys, pinnedKeys, null);
-                    if (sorted != null && !sorted.equals(list)) {
+                    if (sorted == null || sorted.equals(list)) continue;
+
+                    try {
                         list.clear();
                         list.addAll(sorted);
-                        changed = true;
+                    } catch (UnsupportedOperationException ex) {
+                        // A list that can't be changed: hand the adapter a new one.
+                        field.set(adapter, sorted);
                     }
+                    changed = true;
                 }
             }
 
@@ -263,30 +356,6 @@ public final class PinShareRecipientsPatch {
         } catch (Throwable ex) {
             // The person is still pinned, and shows first the next time the share sheet opens.
             Utils.logError("Could not move the pinned person to the front", ex);
-        }
-    }
-
-    /**
-     * @return The adapter the listener of a cell keeps, or null.
-     */
-    private static Object findAdapter(Object callback) throws IllegalAccessException {
-        for (Field field : callback.getClass().getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers()) || field.getType().isPrimitive()) continue;
-            field.setAccessible(true);
-            Object value = field.get(callback);
-            if (value != null && hasMethod(value.getClass(), "notifyDataSetChanged")) {
-                return value;
-            }
-        }
-        return null;
-    }
-
-    private static boolean hasMethod(Class<?> type, String name) {
-        try {
-            type.getMethod(name);
-            return true;
-        } catch (NoSuchMethodException ex) {
-            return false;
         }
     }
 

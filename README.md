@@ -83,9 +83,9 @@ change is no longer pinned.
 
 ### Supported versions
 
-Instagram 439.0.0.37.89, the version the patch was built and checked against. It finds Instagram's
-code by what it does rather than by its obfuscated names, so other versions may work too, but they
-are not tested. It is set in
+Instagram 457.0.0.55.73 and 439.0.0.37.89, the versions the patch was checked against. It finds
+Instagram's code by what it does rather than by its obfuscated names, so other versions may work
+too, but they are not tested. They are set in
 [Constants.kt](patches/src/main/kotlin/app/cuck/patches/instagram/shared/Constants.kt).
 
 ## Patches list
