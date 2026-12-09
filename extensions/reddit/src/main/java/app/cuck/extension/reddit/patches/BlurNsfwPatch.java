@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,10 +21,14 @@ import app.cuck.extension.reddit.utils.Utils;
 /**
  * Blurs the media of NSFW posts in the feeds, except in NSFW communities.
  * <p>
- * Reddit marks the NSFW posts with an {@code IndicatorType.NSFW} in their feed elements. In an NSFW
- * community nearly every post has the mark, but not all: a pinned post of the moderators often has none.
- * So a community counts as NSFW when at least two thirds of its posts seen on its own page have the mark.
- * On the page of an NSFW community every post is shown unblurred, with or without the mark.
+ * Reddit marks the NSFW posts with an {@code IndicatorType.NSFW} in their feed elements. Whether a
+ * community is NSFW is Reddit's own setting of the community, {@code Subreddit.getOver18()}, which the
+ * page of a community reads for its 18+ gate before it shows the posts; a hook on it remembers the setting
+ * of each community. The community of a page is the community of most of its posts. On the page of an
+ * NSFW community every post is shown unblurred, with or without the mark.
+ * <p>
+ * If the setting of a community was never read, it counts as NSFW when at least two thirds of its posts
+ * seen on its own page have the mark.
  * <p>
  * The blur is Reddit's own: the media of a post holds the address of a blurred copy, and a flag that
  * {@code toString()} calls {@code shouldObfuscate}, which Reddit sets from its "Blur mature content"
@@ -78,6 +83,24 @@ public final class BlurNsfwPatch {
      * such as a gallery page that holds an image.
      */
     private static final int MAX_MEDIA_DEPTH = 2;
+
+    /**
+     * Reddit's own NSFW setting of each community the app read it of, by community id.
+     */
+    private static final Map<String, Boolean> COMMUNITY_OVER_18 = new ConcurrentHashMap<>();
+    private static final int MAX_COMMUNITIES = 5000;
+
+    /**
+     * Communities whose own page was shown.
+     */
+    private static final Set<String> SHOWN_COMMUNITY_PAGES = Collections.newSetFromMap(new ConcurrentHashMap<>());
+
+    /**
+     * Set while this class reads a community, so the hook does not handle its own read.
+     */
+    private static final ThreadLocal<Boolean> READING_SUBREDDIT = new ThreadLocal<>();
+    private static final Map<Class<?>, Method[]> SUBREDDIT_GETTERS = new ConcurrentHashMap<>();
+    private static volatile boolean subredditReadFailed;
 
     /**
      * The ids of the posts seen on the page of each community, with and without the NSFW mark.
@@ -274,6 +297,7 @@ public final class BlurNsfwPatch {
                 }
 
                 if (pageCommunity != null) {
+                    SHOWN_COMMUNITY_PAGES.add(pageCommunity);
                     for (PostInfo info : infos) {
                         if (info != null && pageCommunity.equals(info.subredditId) && info.postId != null) {
                             countPost(info.nsfw ? COMMUNITY_NSFW_POSTS : COMMUNITY_SFW_POSTS,
@@ -301,8 +325,11 @@ public final class BlurNsfwPatch {
 
                 if (info != null && (info.nsfw || info.subredditId != null)) {
                     BlurResult result = new BlurResult();
+                    // A post opened from the page of its NSFW community.
                     final boolean inNsfwCommunity = isNsfwCommunityPage
-                            || (isPostFeed && info.subredditId != null && isNsfwCommunity(info.subredditId));
+                            || (isPostFeed && info.subredditId != null
+                            && SHOWN_COMMUNITY_PAGES.contains(info.subredditId)
+                            && isNsfwCommunity(info.subredditId));
 
                     if (inNsfwCommunity) {
                         // Every post of an NSFW community, with or without the NSFW mark.
@@ -354,9 +381,52 @@ public final class BlurNsfwPatch {
     }
 
     /**
-     * @return If a community is NSFW, from the posts seen on its own page.
+     * Injection point. Called when Reddit reads if a community is NSFW ({@code Subreddit.getOver18()}).
+     *
+     * @param subreddit Reddit's model of the community.
+     */
+    public static void onSubredditRead(Object subreddit) {
+        if (subreddit == null || subredditReadFailed || READING_SUBREDDIT.get() != null) return;
+
+        READING_SUBREDDIT.set(Boolean.TRUE);
+        try {
+            Method[] getters = SUBREDDIT_GETTERS.get(subreddit.getClass());
+            if (getters == null) {
+                getters = new Method[]{
+                        subreddit.getClass().getMethod("getKindWithId"),
+                        subreddit.getClass().getMethod("getOver18")
+                };
+                SUBREDDIT_GETTERS.put(subreddit.getClass(), getters);
+            }
+
+            Object id = getters[0].invoke(subreddit);
+            Object over18 = getters[1].invoke(subreddit);
+            if (id instanceof String subredditId && subredditId.startsWith(SUBREDDIT_ID_PREFIX)
+                    && over18 instanceof Boolean value) {
+                if (COMMUNITY_OVER_18.size() >= MAX_COMMUNITIES) {
+                    COMMUNITY_OVER_18.clear();
+                }
+                COMMUNITY_OVER_18.put(subredditId, value);
+            }
+        } catch (Exception ex) {
+            // Do not try again for every community.
+            subredditReadFailed = true;
+            Utils.logError("onSubredditRead failure", ex);
+        } finally {
+            READING_SUBREDDIT.remove();
+        }
+    }
+
+    /**
+     * @return If a community is NSFW: Reddit's own setting of it, or if that was never read,
+     * a guess from the posts seen on its own page.
      */
     private static boolean isNsfwCommunity(String subredditId) {
+        Boolean over18 = COMMUNITY_OVER_18.get(subredditId);
+        if (over18 != null) {
+            return over18;
+        }
+
         Set<String> nsfw = COMMUNITY_NSFW_POSTS.get(subredditId);
         Set<String> sfw = COMMUNITY_SFW_POSTS.get(subredditId);
         return isMostlyNsfw(nsfw == null ? 0 : nsfw.size(), sfw == null ? 0 : sfw.size());

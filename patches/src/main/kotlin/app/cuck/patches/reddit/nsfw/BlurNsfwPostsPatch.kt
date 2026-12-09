@@ -18,6 +18,8 @@ import app.morphe.patcher.patch.patch
 
 private const val EXTENSION_CLASS = "$EXTENSION_PACKAGE/BlurNsfwPatch;"
 
+private const val SUBREDDIT_CLASS = "Lcom/reddit/domain/model/Subreddit;"
+
 private const val FEED_ELEMENT_INTERFACE = $$"$$EXTENSION_PACKAGE/BlurNsfwPatch$FeedElement;"
 
 @Suppress("unused")
@@ -36,6 +38,16 @@ val blurNsfwPostsPatch = patch(
         val feedElementType = IndicatorsElementToStringFingerprint.originalClassDef.superclass
             ?: throw PatchException("Could not find the base class of the feed elements")
 
+        // Reddit's model of a community, whose names are not obfuscated. The extension reads
+        // getKindWithId() and getOver18() of it, so both must exist.
+        val subredditClass = mutableClassDefBy(SUBREDDIT_CLASS)
+        val getOver18Method = subredditClass.methods.firstOrNull { method ->
+            method.name == "getOver18" && method.parameterTypes.isEmpty() && method.returnType == "Ljava/lang/Boolean;"
+        } ?: throw PatchException("Could not find $SUBREDDIT_CLASS->getOver18()")
+        subredditClass.methods.firstOrNull { method ->
+            method.name == "getKindWithId" && method.parameterTypes.isEmpty() && method.returnType == "Ljava/lang/String;"
+        } ?: throw PatchException("Could not find $SUBREDDIT_CLASS->getKindWithId()")
+
         // Mark the base class of all feed elements, so the extension can find the elements
         // that a post holds without knowing their obfuscated classes.
         mutableClassDefBy(feedElementType).interfaces.add(FEED_ELEMENT_INTERFACE)
@@ -47,6 +59,13 @@ val blurNsfwPostsPatch = patch(
                 invoke-static/range { p1 .. p2 }, $EXTENSION_CLASS->filterFeedElements(Ljava/lang/Object;Ljava/util/List;)Ljava/util/List;
                 move-result-object p2
             """
+        )
+
+        // Remember Reddit's own NSFW setting of each community the app reads it of. The page of a
+        // community reads it, for the 18+ gate, before it shows the posts.
+        getOver18Method.addInstructions(
+            0,
+            "invoke-static/range { p0 .. p0 }, $EXTENSION_CLASS->onSubredditRead(Ljava/lang/Object;)V"
         )
 
         setExtensionIsPatchIncluded(EXTENSION_CLASS)

@@ -49,11 +49,11 @@ tells the app to show it. A post whose media comes without a blurred copy is hid
 Adds an **NSFW filter** row to turn the blur on or off. It is on by default. Refresh the feed
 after changing it.
 
-How a community is told apart: Reddit marks NSFW posts as NSFW. In an NSFW community nearly every
-post has the mark, though a pinned post of the moderators often has none. So a community counts as
-NSFW once at least two thirds of its posts seen on its own page have the mark, and then every post
-on its page is unblurred, with or without the mark. Until enough posts of a community have loaded,
-for example when its first page starts with several pinned posts, its NSFW posts can stay blurred.
+How a community is told apart: by Reddit's own NSFW setting of the community, which the page of a
+community reads for its 18+ gate before it shows the posts. On the page of an NSFW community every
+post is unblurred, with or without the NSFW mark of the post. In the rare case that the setting of a
+community was never read, the patch guesses instead: the community counts as NSFW once at least two
+thirds of its posts seen on its own page are marked NSFW.
 
 The blur works on the modern feeds, which the supported versions use.
 
