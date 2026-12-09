@@ -63,6 +63,31 @@ Reddit 2026.37.0, 2026.40.0 and, as experimental, 2026.47.0 to 2026.49.0: the ve
 patches of Morphe Patches support at the time of writing. They are set in
 [Constants.kt](patches/src/main/kotlin/app/cuck/patches/reddit/shared/Constants.kt).
 
+## Instagram
+
+### Pin people on the share sheet
+
+When you share a post or reel, Instagram shows a grid of people and chats to send it to, in an
+order that changes. Long-press someone in that grid to pin them: pinned people and chats always
+come first, in the order you pinned them, so you don't need to search for them. Long-press them
+again to unpin them, or to unpin everyone.
+
+Instagram only lists some of your contacts in the grid. A pinned person it leaves out is still put
+first, from a copy the patch saved the last time Instagram listed them. That copy is only used by
+the same Instagram version that saved it: after an update, a pinned person Instagram leaves out
+shows again once it lists them, in the grid or in a search. Search results keep Instagram's own
+order.
+
+Group chats can be pinned too. A group is told apart by its members, so a group whose members
+change is no longer pinned.
+
+### Supported versions
+
+Instagram 439.0.0.37.89, the version the patch was built and checked against. It finds Instagram's
+code by what it does rather than by its obfuscated names, so other versions may work too, but they
+are not tested. It is set in
+[Constants.kt](patches/src/main/kotlin/app/cuck/patches/instagram/shared/Constants.kt).
+
 ## Patches list
 
 <!-- PATCHES_START -->
@@ -76,7 +101,7 @@ patches of Morphe Patches support at the time of writing. They are set in
 ## Development
 
 - Patches are in [patches/](patches/src/main/kotlin/app/cuck/patches) (Kotlin), and the code they
-  add to the app is in [extensions/](extensions/reddit/src/main/java/app/cuck/extension) (Java).
+  add to the app is in [extensions/](extensions) (Java), one module per app.
 - Build with `./gradlew buildAndroid`. The patch bundle is `patches/build/libs/patches-*.mpp`, which
   Morphe Desktop can apply like any other patch bundle.
 - The Morphe build tools come from GitHub Packages, which needs a GitHub token with the
@@ -93,5 +118,6 @@ patches of Morphe Patches support at the time of writing. They are set in
 
 Based on the [Morphe Patches template](https://github.com/MorpheApp/morphe-patches-template), and the
 sidebar and feed hooks are based on the Reddit patches of
-[Morphe Patches](https://github.com/MorpheApp/morphe-patches). Licensed under the
+[Morphe Patches](https://github.com/MorpheApp/morphe-patches). The Instagram patch was written with
+[HushGram](https://github.com/SysAdminDoc/HushGram) as a reference for Instagram's share sheet. Licensed under the
 [GPLv3](LICENSE), with the additional terms in the [NOTICE](NOTICE).
