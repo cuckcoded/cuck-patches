@@ -1,10 +1,10 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "patches": [
     {
-      "name": "Clear history button",
-      "description": "Adds a \"Clear history\" row to the top of the left sidebar that clears the recent searches, the recently visited communities and History > Recent.",
+      "name": "Blur NSFW posts outside NSFW communities",
+      "description": "Blurs the media of NSFW posts everywhere except on the pages of NSFW communities. Adds an \"NSFW filter\" row to the top of the left sidebar to turn the blur on or off.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -60,8 +60,8 @@
       "options": []
     },
     {
-      "name": "Hide NSFW posts outside NSFW communities",
-      "description": "Hides NSFW posts in the feeds, except in NSFW communities and the NSFW feed. Adds an \"NSFW filter\" row to the top of the left sidebar to turn the filter on or off.",
+      "name": "Clear history button",
+      "description": "Adds a \"Clear history\" row to the top of the left sidebar that clears the recent searches, the recently visited communities and History > Recent.",
       "default": true,
       "category": null,
       "compatiblePackages": [
