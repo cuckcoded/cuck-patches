@@ -54,11 +54,11 @@ patches of Morphe Patches support at the time of writing. They are set in
 ## Patches list
 
 <!-- PATCHES_START -->
+> **[v1.0.0](https://github.com/cuckcoded/cuck-patches/releases/tag/v1.0.0)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**2 patches** across **1 app**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Full details](PATCHES.md)
 
-<!-- Do not modify this section by hand. The patch list is generated when release.yml creates a new release. -->
-
-#### The list of patches is shown here after the first release.
-
+| # | App | Patches | Version | Package |
+|---|---|---|---|---|
+| 1 | [**Reddit**](PATCHES.md#reddit-comredditfrontpage) | 2 | `experimental 2026.49.0`, `experimental 2026.48.0`, `experimental 2026.47.0`, `2026.40.0`, `2026.37.0` | [`com.reddit.frontpage`](https://play.google.com/store/apps/details?id=com.reddit.frontpage) |
 <!-- PATCHES_END -->
 
 ## Development
