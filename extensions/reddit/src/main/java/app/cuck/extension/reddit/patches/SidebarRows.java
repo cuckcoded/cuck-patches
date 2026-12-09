@@ -70,9 +70,9 @@ public final class SidebarRows {
             ROWS.add(new Row("cuck_clear_history_title", "cuck_icon_clear_history",
                     CLEAR_HISTORY_ROW_ID, ClearHistoryPatch::showClearHistoryDialog));
         }
-        if (HideNsfwPatch.isPatchIncluded()) {
+        if (BlurNsfwPatch.isPatchIncluded()) {
             ROWS.add(new Row("cuck_nsfw_filter_title", "cuck_icon_nsfw_filter",
-                    NSFW_FILTER_ROW_ID, HideNsfwPatch::showSettingsDialog));
+                    NSFW_FILTER_ROW_ID, BlurNsfwPatch::showSettingsDialog));
         }
     }
 
@@ -142,7 +142,8 @@ public final class SidebarRows {
         if (clickedRow == null) return false;
 
         for (Row row : ROWS) {
-            if (row.appRow != clickedRow) continue;
+            // Reddit may copy the row when it updates the sidebar, and the copy equals the row.
+            if (row.appRow == null || (row.appRow != clickedRow && !row.appRow.equals(clickedRow))) continue;
 
             try {
                 Activity activity = presenter.cuck_getActivity();

@@ -3,6 +3,7 @@ package app.cuck.extension.reddit.utils;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
@@ -102,6 +103,25 @@ public final class Utils {
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    /**
+     * Restarts the app, so it reads again what the patches changed in its files.
+     */
+    public static void restartApp(Context context) {
+        final String packageName = context.getPackageName();
+        Intent launchIntent = context.getPackageManager().getLaunchIntentForPackage(packageName);
+        if (launchIntent == null || launchIntent.getComponent() == null) {
+            logError("Could not find the launch activity of " + packageName, null);
+            showToast("Restart Reddit to finish");
+            return;
+        }
+
+        Intent restartIntent = Intent.makeRestartActivityTask(launchIntent.getComponent());
+        // Required for API 34 and later: an implicit intent must name its package.
+        restartIntent.setPackage(packageName);
+        context.startActivity(restartIntent);
+        System.exit(0);
     }
 
     /**
