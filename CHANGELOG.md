@@ -1,3 +1,14 @@
+## [1.2.0](https://github.com/cuckcoded/cuck-patches/compare/v1.1.0...v1.2.0) (2026-12-09)
+
+### ✨ New Features
+
+* **Instagram:** Pin people to the top of the share sheet ([3d45857](https://github.com/cuckcoded/cuck-patches/commit/3d458571c00967ee475fa8c4e17dedfd15e0fc3d))
+
+### 🐛 Bug Fixes
+
+* **Reddit:** Tell NSFW communities apart by Reddit's own setting ([b0360cd](https://github.com/cuckcoded/cuck-patches/commit/b0360cdf59309d2637a32d9cea846162df7bf47e))
+* **Reddit:** Unblur all posts on the page of an NSFW community ([a46fe14](https://github.com/cuckcoded/cuck-patches/commit/a46fe14adc88151c83a291141e08056cb45af78d))
+
 ## [1.1.0](https://github.com/cuckcoded/cuck-patches/compare/v1.0.0...v1.1.0) (2026-12-09)
 
 ### ✨ New Features

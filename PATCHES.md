@@ -1,6 +1,16 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.1.0** (`main`) · **2 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.2.0** (`main`) · **3 patches** across **2 apps** · back to [README](README.md)
+
+---
+
+## Instagram (com.instagram.android)
+
+**Supported versions:** `439.0.0.37.89`
+
+| Patch | Details |
+|---|---|
+| **Pin people on the share sheet** | Long-press someone in the grid of people on the share sheet of a post or reel to pin them to the top of the grid, so you don't need to search for them. |
 
 ---
 
