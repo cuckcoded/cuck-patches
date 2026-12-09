@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/cuckcoded/cuck-patches/compare/v1.2.0...v1.2.1) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Make long-pressing someone in the share sheet grid pin them ([e36ef56](https://github.com/cuckcoded/cuck-patches/commit/e36ef56e674597d4095cb08026159fdf74adbbaf))
+
 ## [1.2.0](https://github.com/cuckcoded/cuck-patches/compare/v1.1.0...v1.2.0) (2026-12-09)
 
 ### ✨ New Features

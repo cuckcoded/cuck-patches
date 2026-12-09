@@ -1,12 +1,12 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.2.0** (`main`) · **3 patches** across **2 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.2.1** (`main`) · **3 patches** across **2 apps** · back to [README](README.md)
 
 ---
 
 ## Instagram (com.instagram.android)
 
-**Supported versions:** `439.0.0.37.89`
+**Supported versions:** `457.0.0.55.73` `439.0.0.37.89`
 
 | Patch | Details |
 |---|---|
