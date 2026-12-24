@@ -17,7 +17,7 @@ branch (stable) or the `dev` branch (pre-release).
 
 ## Reddit
 
-Both patches add a row to the top of the left sidebar (the community drawer).
+The first two patches add a row to the top of the left sidebar (the community drawer).
 
 ### Clear history button
 
@@ -56,6 +56,17 @@ community was never read, the patch guesses instead: the community counts as NSF
 thirds of its posts seen on its own page are marked NSFW.
 
 The blur works on the modern feeds, which the supported versions use.
+
+### Hide vote buttons
+
+Removes the upvote and downvote buttons everywhere Reddit shows them: below posts in the feeds,
+on the post screen, below comments, on the side of posts in the media viewer, and in the older
+comment lists, such as the comments of a profile. The score shown between the two buttons goes
+with them. The other buttons (comment, share and so on) stay.
+
+Only the buttons are removed. Other ways to vote are left as they are, such as double-tapping
+where Reddit allows it, or the upvote and downvote entries Reddit can show in the menu of a
+comment.
 
 ### Supported versions
 
