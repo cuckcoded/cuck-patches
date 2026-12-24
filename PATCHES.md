@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.2.1** (`main`) · **3 patches** across **2 apps** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.3.0** (`main`) · **4 patches** across **2 apps** · back to [README](README.md)
 
 ---
 
@@ -22,5 +22,6 @@
 |---|---|
 | **Blur NSFW posts outside NSFW communities** | Blurs the media of NSFW posts everywhere except on the pages of NSFW communities. Adds an "NSFW filter" row to the top of the left sidebar to turn the blur on or off. |
 | **Clear history button** | Adds a "Clear history" row to the top of the left sidebar that clears the recent searches, the recently visited communities and History &gt; Recent. |
+| **Hide vote buttons** | Removes the upvote and downvote buttons, and the score between them, from posts, comments, the post screen and the media viewer. |
 
 ---

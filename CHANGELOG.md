@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/cuckcoded/cuck-patches/compare/v1.2.1...v1.3.0) (2026-12-24)
+
+### ✨ New Features
+
+* **Reddit:** Add a patch that hides the vote buttons ([dafa106](https://github.com/cuckcoded/cuck-patches/commit/dafa106521a4f8312cb5002c0a822375a366680d))
+
 ## [1.2.1](https://github.com/cuckcoded/cuck-patches/compare/v1.2.0...v1.2.1) (2026-12-09)
 
 ### 🐛 Bug Fixes
